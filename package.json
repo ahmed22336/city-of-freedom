@@ -1,0 +1,39 @@
+{
+  "name": "city-of-freedom",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "server": "node server/index.ts",
+    "client": "vite client",
+    "build": "tsc --noEmit && vite build client",
+    "start": "node server/index.ts",
+    "voices": "node scripts/voices.ts",
+    "test": "node --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/alexandria": "^6.0.0",
+    "@fontsource/lalezar": "^6.0.0",
+    "lucide-static": "^1.96.0",
+    "n8ao": "^2.1.2",
+    "onnxruntime-node": "^1.31.1",
+    "pg": "^8.23.1",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/three": "^0.187.0",
+    "@types/ws": "^8.18.2",
+    "typescript": "5.9",
+    "vite": "^8.4.6"
+  }
+}
