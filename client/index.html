@@ -1,3 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>City of Freedom</title><link rel="icon" href="/icon.svg"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>City of Freedom</title><link rel="icon" href="/icon.svg">  <script>
+    // Public link: take the big files from GitHub Pages, which is faster than a home connection, and from the game server if that fails.
+    if (location.hostname.endsWith('.trycloudflare.com')) { const f = fetch, cdn = 'https://ahmed22336.github.io/city-of-freedom/client/public'; window.fetch = (q, o) => { const u = new URL(q instanceof Request ? q.url : q, location.href); if (u.origin !== location.origin || !/^\/assets\/(anim|cars|city|craft|fits|humans|props|sky|snd|tex|voice|wear)\//.test(u.pathname)) return f(q, o); return f(cdn + u.pathname, { signal: q.signal ?? o?.signal }).then(r => r.ok ? r : f(q, o), () => f(q, o)); }; }
+  </script>
+</head>
 <body><canvas id="view" aria-label="Game view"></canvas><div id="ui"></div><script type="module" src="/src/main.ts"></script></body></html>

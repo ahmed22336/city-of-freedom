@@ -10,6 +10,9 @@ For playing with friends: `npm run build`, then `npm start`, then open http://lo
 
 `npm test` runs the rules tests.
 
+## Play from a link, anywhere
+`npm run build` once, then `npm run online`. It prints a public `https://….trycloudflare.com` address that anyone can open, with voice chat. It needs [cloudflared](https://github.com/cloudflare/cloudflared/releases), no account. The link works while that window is open and your PC is awake, and it is a new link each time. Your PC runs the city, so your internet upload speed sets how fast others load it. `MAX_PLAYERS` (40) limits how many can join.
+
 ## If it is slow
 Laptops often run the browser on the built-in graphics chip. In Windows open Settings, System, Display, Graphics, add your browser, choose High performance, and restart it. Settings in the game shows which card is in use.
 

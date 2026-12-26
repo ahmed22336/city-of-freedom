@@ -12,6 +12,7 @@
     "client": "vite client",
     "build": "tsc --noEmit && vite build client",
     "start": "node server/index.ts",
+    "online": "node scripts/online.mjs",
     "voices": "node scripts/voices.ts",
     "test": "node --test tests/*.test.ts",
     "typecheck": "tsc --noEmit"
