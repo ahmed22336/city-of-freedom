@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>City of Freedom</title>
+  <style>
+    html,body{margin:0;height:100%;background:#12151C;color:#EEF0EC;font:16px/1.5 system-ui,sans-serif;overflow:hidden}
+    iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+    main{height:100%;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;box-sizing:border-box}
+    h1{font-size:clamp(32px,7vw,56px);line-height:1.1;margin:0 0 12px} p{margin:0 0 24px;color:#c3c8d2;max-width:42ch}
+    button{font:600 16px system-ui,sans-serif;padding:12px 24px;border:0;border-radius:8px;background:#F2B134;color:#12151C;cursor:pointer} button:focus-visible{outline:3px solid #fff;outline-offset:3px} [hidden]{display:none}
+  </style>
+</head>
+<body>
+  <main><h1>City of Freedom</h1><p id="m" role="status">Finding the city</p><button id="b" hidden>Try again</button></main>
+  <script>
+    // The city runs on its owner's PC and gets a new address at every start. scripts/live.mjs writes that address to the "live" branch; this page reads it and opens the game.
+    const R = 'ahmed22336/city-of-freedom', m = document.getElementById('m'), b = document.getElementById('b');
+    const get = (u, o) => fetch(u, { cache: 'no-store', signal: AbortSignal.timeout(8000), ...o }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(j => { if (!/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(j.url)) throw 0; return j.url; });
+    const alive = u => new Promise(r => { const w = new WebSocket(u.replace('https', 'wss') + '/ws'), t = setTimeout(() => { r(false); w.close(); }, 9000); w.onopen = () => { clearTimeout(t); r(true); w.close(); }; w.onerror = () => { clearTimeout(t); r(false); }; });
+    async function go() {
+      b.hidden = true; m.textContent = 'Finding the city';
+      const urls = new Set(); for (const f of [() => get(`https://api.github.com/repos/${R}/contents/link.json?ref=live`, { headers: { accept: 'application/vnd.github.raw+json' } }), () => get(`https://raw.githubusercontent.com/${R}/live/link.json`)]) {
+        const u = await f().catch(() => ''); if (!u || urls.has(u)) continue; urls.add(u);
+        if (await alive(u)) { const i = document.createElement('iframe'); i.src = u; i.title = 'City of Freedom'; i.allow = 'microphone; autoplay; fullscreen; gamepad; clipboard-write'; i.onload = () => i.focus(); document.body.replaceChildren(i); return; }
+      }
+      m.textContent = 'The city is offline right now. It opens when its owner starts the game.'; b.hidden = false;
+    }
+    b.onclick = go; go();
+  </script>
+</body>
+</html>
