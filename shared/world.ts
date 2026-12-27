@@ -1,6 +1,6 @@
 // Deterministic city layout. Client (visuals, prediction) and server (validation, NPCs) build the same world from this file.
 export const PITCH = 84, N = 8, HALF = 336, ROAD = 14, BLOCK = 70, WALK = 4, SEA_Y = -0.75, FLOOR = 0.15, ROOM_H = 3.5;
-export type Box = { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; door?: string; soft?: boolean };
+export type Box = { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; door?: string; soft?: boolean; /** an open door */ off?: boolean };
 export type Surf = { x0: number; z0: number; x1: number; z1: number; h0: number; h1: number; axis: 0 | 1; c?: number; tag?: string };
 export type Lot = { m: string; x: number; z: number; r: number; v: number };
 export type Prop = { m: string; x: number; y: number; z: number; r: number; s?: number };
@@ -82,6 +82,37 @@ export const LOTS: Lot[] = [], BOXES: Box[] = [], SURFS: Surf[] = [], PROPS: Pro
 export type Wall = { place: string; x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; glass?: boolean; inner?: boolean };
 export const WALLS: Wall[] = []; // local coordinates
 export const PSIZE: Record<string, [number, number, number]> = { case: [2, .7, 1.1], gunrack: [2.6, .4, 2], barberchair: [.7, .8, 1.1], Sofa_01: [1.57, .66, .8], sofa_02: [1.81, .81, .71], sofa_03: [2.73, .93, 1.12], dining_table: [2.05, 1.15, .79], coffee_table_round_01: [1.3, 1.3, .49], modern_coffee_table_01: [.6, 1.2, .39], GothicBed_01: [1.49, 2.04, .6], modern_wooden_cabinet: [2.44, .52, .68], wooden_bookshelf_worn: [1.37, .58, 2.06], metal_office_desk: [2, .92, .79], electric_stove: [.6, .6, .9], tool_cart: [1.27, .75, .96], modern_arm_chair_01: [.82, .9, 1], mid_century_lounge_chair: [.9, 1, 1], outdoor_table_chair_set_01: [1.7, 1.7, .75], counter: [3, .7, 1.05], shelf: [2, .55, 1.9], rack: [1.8, .6, 1.5], clothesrack: [.75, 1.1, 1.5], foldtable: [1.7, .9, .85], foldshelf: [2, .55, 1.9], washer: [.7, .7, .95], lift: [2.6, 4.6, .12], fridge: [.8, .7, 2], pedestal: [5, 3, .12], Barrel_01: [.56, .56, .88], CoffeeCart_01: [1.5, .8, 1.5], concrete_road_barrier: [1.55, .64, .83], wooden_crate_01: [.83, .41, .5] };
+/** strongroom in the back corner of the bank, local coordinates; the door opening is d0..d1 in its front wall */
+export const VAULT = { x0: -8.76, x1: -3.7, z0: -6.26, z1: -1.5, d0: -7.1, d1: -5.3, trays: 8 }; let vaultBox: Box; export const vaultOpen = (on: boolean) => { vaultBox.off = on; };
+export const trayPos = (i: number): [number, number] => i < 4 ? [-7.9 + i * 1.15, -5.75] : i < 6 ? [-8.35, -4.5 + (i - 4) * 1.3] : [-4.15, -4.5 + (i - 6) * 1.3];
+/** Delta Prison: every part is a box, so what you see is exactly what you bump into */
+export type Part = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, m: 'wall' | 'conc' | 'bar' | 'steel' | 'bed' | 'cloth' | 'wood' | 'white' | 'roof' | 'dark' | 'court' | 'line' | 'orange' | 'glass', ghost?: 1];
+export const PRISON = { x0: 214, x1: 286, z0: 398, z1: 462, parts: [] as Part[], cells: [] as [number, number, number][], work: [] as [number, number][], guards: [] as [number, number, number, number][], inmates: [] as [number, number, number, string][], out: [250, 469] as [number, number], gate: [250, 392] as [number, number] };
+export const inPrison = (x: number, z: number, pad = 0) => x > PRISON.x0 - pad && x < PRISON.x1 + pad && z > PRISON.z0 - pad && z < PRISON.z1 + pad;
+function prison() {
+  const P = PRISON, q = (...a: Part) => { P.parts.push(a); if (!a[7]) BOXES.push({ x0: a[0], x1: a[3], y0: a[1], y1: a[4], z0: a[2], z1: a[5] }); }, H = 5;
+  // perimeter, gate house and towers
+  q(214, 0, 398, 243, H, 398.6, 'wall'); q(257, 0, 398, 286, H, 398.6, 'wall'); q(214, 0, 461.4, 286, H, 462, 'wall'); q(214, 0, 398.6, 214.6, H, 461.4, 'wall'); q(285.4, 0, 398.6, 286, H, 461.4, 'wall');
+  q(243, 0, 396.5, 246, 6.2, 400.5, 'conc'); q(254, 0, 396.5, 257, 6.2, 400.5, 'conc'); q(243, 4.6, 396.5, 257, 6.2, 400.5, 'conc', 1); q(246, 0, 398.2, 254, 4.6, 398.5, 'steel');
+  for (const [x, z] of [[214, 398], [286, 398], [214, 462], [286, 462]]) { q(x - 1.7, 0, z - 1.7, x + 1.7, 7, z + 1.7, 'conc'); q(x - 2.4, 7, z - 2.4, x + 2.4, 7.25, z + 2.4, 'conc', 1); q(x - 2.2, 7.25, z - 2.2, x + 2.2, 8.2, z + 2.2, 'wall', 1); q(x - 2.1, 8.2, z - 2.1, x + 2.1, 9.7, z + 2.1, 'glass', 1); q(x - 2.7, 9.7, z - 2.7, x + 2.7, 10, z + 2.7, 'roof', 1); }
+  // cell block: two rows of eight cells facing a hall
+  const X0 = 218, X1 = 246, Z0 = 436, Z1 = 458, T = 3.9; q(X0, 0, Z0, X1, T, Z0 + .3, 'conc'); q(X0, 0, Z1 - .3, X1, T, Z1, 'conc'); q(X0, 0, Z0 + .3, X0 + .3, T, Z1 - .3, 'conc'); q(X1 - .3, 0, Z0 + .3, X1, T, 444.6, 'conc'); q(X1 - .3, 0, 449.4, X1, T, Z1 - .3, 'conc'); q(X1 - .3, 2.8, 444.6, X1, T, 449.4, 'conc'); q(X0 - .3, T, Z0 - .3, X1 + .3, T + .35, Z1 + .3, 'roof'); q(X0, 0, Z0, X1, .02, Z1, 'dark', 1);
+  for (let i = 0; i < 8; i++) for (const s of [0, 1]) { const a = X0 + .3 + i * 3.42, b = a + 3.42, back = s ? Z1 - .3 : Z0 + .3, f = s ? Z1 - 5.2 : Z0 + 5.2, k = s ? -1 : 1, z = (u: number, v: number): [number, number] => k > 0 ? [back + u, back + v] : [back - v, back - u];
+    if (i < 7) { const w = z(0, 4.9); q(b - .08, 0, w[0], b + .08, T, w[1], 'conc'); } // side wall
+    for (let r = a + .12; r < b - .1; r += .16) if (r < a + 1.05 || r > a + 2.25) q(r - .02, 0, f - .02, r + .02, T, f + .02, 'bar', 1); BOXES.push({ x0: a, x1: a + 1.05, z0: f - .06, z1: f + .06, y0: 0, y1: T }, { x0: a + 2.25, x1: b, z0: f - .06, z1: f + .06, y0: 0, y1: T }); q(a, 2.3, f - .03, b, 2.36, f + .03, 'bar', 1); q(a + 2.25, 1.1, f - .04, b, 1.16, f + .04, 'bar', 1); { const g = z(4.95, 6.05); for (let r = 0; r < 7; r++) q(a + 1.03, 0, g[0] + r * .17, a + 1.07, 2.3, g[0] + r * .17 + .04, 'bar', 1); } // sliding door, swung open
+    const bd = z(.1, 2.15); q(a + .15, .42, bd[0], a + 1.05, .5, bd[1], 'steel', 1); q(a + .18, .5, bd[0] + .03, a + 1.02, .62, bd[1] - .03, 'bed'); q(a + .15, 1.5, bd[0], a + 1.05, 1.58, bd[1], 'steel', 1); q(a + .18, 1.58, bd[0] + .03, a + 1.02, 1.7, bd[1] - .03, 'bed', 1); const pl = k > 0 ? [bd[0] + .08, bd[0] + .48] : [bd[1] - .48, bd[1] - .08]; q(a + .25, .62, pl[0], a + .95, .74, pl[1], 'white', 1); q(a + .25, 1.7, pl[0], a + .95, 1.82, pl[1], 'white', 1); for (const c of [a + .15, a + 1]) q(c, 0, k > 0 ? bd[1] - .05 : bd[0], c + .05, 1.6, k > 0 ? bd[1] : bd[0] + .05, 'steel', 1);
+    const wc = z(.1, .7); q(b - .75, 0, wc[0], b - .3, .42, wc[1], 'white'); q(b - .75, .42, k > 0 ? wc[0] : wc[1] - .2, b - .3, .85, k > 0 ? wc[0] + .2 : wc[1], 'white', 1); const sk = z(.05, .4); q(b - 1.5, .75, sk[0], b - 1, .9, sk[1], 'white', 1); P.cells.push([a + 1.75, k > 0 ? back + 2.2 : back - 2.2, k > 0 ? 0 : Math.PI]); }
+  for (const x of [224, 231, 238]) { q(x - 1.1, .7, 446.4, x + 1.1, .78, 447.6, 'steel'); q(x - .06, 0, 446.9, x + .06, .7, 447.1, 'dark', 1); for (const z of [445.8, 448]) q(x - 1.1, .4, z, x + 1.1, .46, z + .3, 'steel'); }
+  // workshop shed
+  for (const [x, z] of [[219, 404], [241, 404], [219, 422], [241, 422]]) q(x - .12, 0, z - .12, x + .12, 3.4, z + .12, 'steel'); q(218, 3.4, 403, 242, 3.6, 423, 'roof', 1); for (const x of [223, 230, 237]) for (const z of [408, 417]) { q(x - 1.2, .82, z - .5, x + 1.2, .92, z + .5, 'wood'); for (const o of [-1.1, 1]) q(x + o, 0, z - .4, x + o + .1, .82, z + .4, 'steel', 1); q(x - .5, .92, z - .3, x + .3, 1.12, z + .25, 'orange', 1); q(x + .55, .92, z - .2, x + .85, 1.2, z + .1, 'dark', 1); P.work.push([x, z + 1.05]); }
+  // yard: court, weights, benches
+  q(256, 0, 404, 280, .03, 418, 'court', 1); for (const a of [[256, 404, 280, 404.12], [256, 417.88, 280, 418], [256, 404, 256.12, 418], [279.88, 404, 280, 418], [267.94, 404, 268.06, 418]]) q(a[0], .03, a[1], a[2], .036, a[3], 'line', 1); for (const [x, s] of [[255.4, 1], [280.6, -1]]) { q(x - .1, 0, 410.9, x + .1, 3.2, 411.1, 'steel'); q(x + s * .5 - .04, 2.7, 410.1, x + s * .5 + .04, 3.8, 411.9, 'white', 1); q(Math.min(x, x + s * .5), 3.1, 410.95, Math.max(x, x + s * .5), 3.2, 411.05, 'steel', 1); q(x + s * .75 - .22, 3.02, 410.78, x + s * .75 + .22, 3.05, 411.22, 'orange', 1); }
+  for (const [x, z] of [[262, 432], [268, 432], [274, 432]]) { q(x - .25, .42, z - .8, x + .25, .52, z + .8, 'dark'); for (const o of [-.5, .5]) q(x + o - .04, 0, z - .75, x + o + .04, 1.15, z - .67, 'steel', 1); q(x - .95, 1.1, z - .74, x + .95, 1.14, z - .7, 'bar', 1); for (const o of [-.95, .8]) q(x + o, .9, z - .94, x + o + .15, 1.34, z - .5, 'dark', 1); }
+  for (const [x, z] of [[262, 444], [272, 444], [262, 452], [272, 452]]) { q(x - 1.2, .72, z - .45, x + 1.2, .8, z + .45, 'wood'); q(x - .1, 0, z - .1, x + .1, .72, z + .1, 'conc'); for (const s of [-1, 1]) q(x - 1.2, .42, z + s * .85 - .15, x + 1.2, .48, z + s * .85 + .15, 'wood'); }
+  P.guards.push([250, 401.6, 0, 0], [247.4, 443, 0, Math.PI / 2], [284, 428, 0, -Math.PI / 2], [220, 447, 0, Math.PI / 2]); for (const [x, z] of [[214, 398], [286, 398], [214, 462], [286, 462]]) P.guards.push([x, z, 7.25, Math.atan2(250 - x, 430 - z)]);
+  P.inmates.push([262, 430.2, 0, 'fight'], [268.9, 430.4, -.6, 'talkA'], [269.9, 431.6, 2.5, 'laugh'], [266, 412, 1.57, 'idle2'], [270.6, 410.6, -1.2, 'wave'], [260.8, 443.2, 1, 'lean'], [273.4, 442.8, -.7, 'phone'], [230, 409.2, Math.PI, 'sweep'], [237, 418.2, Math.PI, 'push'], [232.6, 449.2, 3, 'argue'], [226, 445, 0, 'drink']);
+  for (let i = PROPS.length; i--;) if (inPrison(PROPS[i].x, PROPS[i].z, 9)) PROPS.splice(i, 1);
+}
 function build() {
   const R = rng(1919), taken: [number, number, number, number][] = [];
   const free = (a: number[]) => !taken.some(b => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]);
@@ -130,7 +161,8 @@ function build() {
     } else if (k === 'clothes') {
       put('counter', 0, bz); put('CashRegister_01', .9, bz, 0, 1.05); for (const x of [-w + .9, w - .9]) for (const z of [-1.5, -.2, 1.1]) put('clothesrack', x, z, x < 0 ? 0 : 180, 0, 1.2); for (const x of [-3.6, 3.6]) put('foldshelf', x, -d + .55); put('ornate_mirror_01', -w + .27, -2.9, 90, 1.2); for (const x of [-2.1, 2.1]) put('foldtable', x, .3, 90); const dolls = p.id === 'clothes2' ? ['f_gown', 'm_dinner', 'f_tweed', 'm_double'] : p.id === 'z_clothes' ? ['f_dress', 'm_open', 'f_polka', 'm_polo'] : p.id === 'b_clothes' ? ['f_suit', 'm_knit', 'f_coat', 'm_shirt'] : ['m_suit', 'f_coat', 'm_hoodie', 'f_dress']; [-w + 1.3, -w + 2.7, w - 2.7, w - 1.3].forEach((x, i) => put('doll_' + dolls[i], x, d - 1.05, i < 2 ? 12 : -12)); put('potted_plant_02', w - .7, -d + 3.1);
     } else if (k === 'bank' || k === 'police' || k === 'hospital' || k === 'taxi' || k === 'airport') {
-      const n = Math.floor((p.w - 3) / 3.4); for (let i = 0; i < n; i++) put('counter', (i - (n - 1) / 2) * 3, bz); put('CashRegister_01', 1.1, bz, 0, 1.05); for (const x of [-w + 1.2, w - 1.2]) { put('sofa_02', x, 1.4, x < 0 ? 90 : 270); put('potted_plant_01', x + (x < 0 ? -.3 : .3), d - .9); } put('metal_office_desk', w - 1.8, -d + 1, 0); put('hanging_picture_frame_01', 0, -d + .27, 0, 1.6); put('security_camera_01', w - .5, d - .5, 225, 2.9);
+      const n = Math.floor((p.w - 3) / 3.4), vault = p.id === 'bank'; if (vault) for (const x of [-1.6, 1.4, 4.4, 7.1]) put('counter', x, bz); else for (let i = 0; i < n; i++) put('counter', (i - (n - 1) / 2) * 3, bz);
+      if (vault) { const V = VAULT; wall(p, V.x1, -d + t, V.x1 + .3, V.z1 + .3, 0, ROOM_H, { inner: true }); wall(p, -w + t, V.z1, V.d0, V.z1 + .3, 0, ROOM_H, { inner: true }); wall(p, V.d1, V.z1, V.x1, V.z1 + .3, 0, ROOM_H, { inner: true }); wall(p, V.d0, V.z1, V.d1, V.z1 + .3, 2.5, ROOM_H, { inner: true }); const a = toWorld(p, V.d0, V.z1), b = toWorld(p, V.d1, V.z1 + .3); BOXES.push(vaultBox = { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]), y0: FLOOR, y1: FLOOR + 2.5, door: 'vault' }); } put('CashRegister_01', 1.1, bz, 0, 1.05); for (const x of [-w + 1.2, w - 1.2]) { put('sofa_02', x, 1.4, x < 0 ? 90 : 270); put('potted_plant_01', x + (x < 0 ? -.3 : .3), d - .9); } put('metal_office_desk', w - 1.8, -d + 1, 0); put('hanging_picture_frame_01', 0, -d + .27, 0, 1.6); put('security_camera_01', w - .5, d - .5, 225, 2.9);
       if (k === 'airport') for (let i = -3; i <= 3; i++) if (i) for (const z of [1.5, 3.2]) put('Sofa_01', i * 5, z, z > 2 ? 180 : 0);
       if (k === 'police') { for (const x of [-w + 3.6]) { wall(p, -w + t, -1.4, x, -1.3, 0, ROOM_H, { inner: true, glass: true }); } put('Sofa_01', -w + 1.6, -d + .8); }
     } else if (k === 'dealer') {
@@ -197,6 +229,8 @@ function build() {
   for (let k = 0; k < 70; k++) { const a = R() * 6.283, q = .86 + R() * .1, x = ISLE.x + Math.cos(a) * ISLE.rx * q, z = Math.sin(a) * ISLE.rz * q; if (Math.abs(x - ISLE.strip) > 40 && Math.abs(z) > 14) PROPS.push({ m: k % 4 ? 'palm' : 'shrub_01', x, y: 0, z, r: R() * 360, s: .8 + R() * .4 }); }
   for (const z of [60, 90, 120, -60, -90]) { PROPS.push({ m: 'outdoor_table_chair_set_01', x: ISLE.x + ISLE.rx * .95, y: 0, z, r: z }); PROPS.push({ m: 'umbrella', x: ISLE.x + ISLE.rx * .95, y: 0, z, r: 0 }); }
   SURFS.push({ x0: PIER.x0, x1: PIER.x1, z0: PIER.z - 2.5, z1: PIER.z + 2.5, h0: .38, h1: .38, axis: 0, c: 0, tag: 'pier' }, { x0: ISLE.x + ISLE.rx - 6, x1: ISLE.x + ISLE.rx + 72, z0: ISLE.pier - 2.5, z1: ISLE.pier + 2.5, h0: .38, h1: .38, axis: 0, c: 0, tag: 'pier' });
+  // Zein's pitch on the corniche
+  PROPS.push({ m: 'covered_car', x: -354.5, y: 0, z: 121, r: 0 }, { m: 'old_military_crate', x: -352.4, y: 0, z: 117.4, r: 20 }, { m: 'old_military_crate', x: -353.4, y: 0, z: 116.6, r: 75 });
   // countryside
   for (let k = 0; k < 90; k++) { const x = (R() - .5) * 640, z = 365 + R() * 250; if (Math.abs(x) > 14) PROPS.push({ m: ['palm', 'tree_0', 'tree_1', 'shrub_01', 'palm'][k % 5], x, y: 0, z, r: R() * 360, s: .8 + R() * .5 }); }
   for (const [m, x, z, r] of [['retreat', -60, 420, 1], ['ven1', 70, 440, 3], ['one', -150, 470, 0], ['ware', 160, 480, 2], ['ven2', -70, 560, 1], ['house', 60, 580, 3]] as [string, number, number, number][]) addLot(m, x, z, r);
@@ -228,7 +262,7 @@ function tracks() {
     LEVELS.push({ id: li + 1, name, ar, par, reward, start, cps });
   });
 }
-build(); tracks();
+build(); prison(); tracks();
 // ---- queries
 const CELL = 14, hb = new Map<number, Box[]>(), hs = new Map<number, Surf[]>(), key = (a: number, b: number) => (a + 2048) * 4096 + b + 2048;
 const ins = <T extends { x0: number; z0: number; x1: number; z1: number }>(m: Map<number, T[]>, o: T) => { for (let a = Math.floor(o.x0 / CELL); a <= Math.floor(o.x1 / CELL); a++) for (let b = Math.floor(o.z0 / CELL); b <= Math.floor(o.z1 / CELL); b++) { const k = key(a, b), l = m.get(k); if (l) l.push(o); else m.set(k, [o]); } };
@@ -253,7 +287,7 @@ const tmp = { x: 0, z: 0, hit: 0, nx: 0, nz: 0 };
 export function collide(x: number, z: number, y: number, r: number, h: number, step = .5) {
   tmp.hit = 0; tmp.nx = tmp.nz = 0;
   for (let it = 0; it < 2; it++) for (const [ox, oz] of [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]]) for (const b of boxesAt(x + ox, z + oz)) {
-    if (b.y1 <= y + step || b.y0 >= y + h) continue;
+    if (b.off || b.y1 <= y + step || b.y0 >= y + h) continue;
     const cx = Math.max(b.x0, Math.min(x, b.x1)), cz = Math.max(b.z0, Math.min(z, b.z1)); let dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= r * r) continue; let nx, nz, pen;
     if (d2 > 1e-8) { const d = Math.sqrt(d2); nx = dx / d; nz = dz / d; pen = r - d; } else { const l = x - b.x0, ri = b.x1 - x, t = z - b.z0, bo = b.z1 - z, m = Math.min(l, ri, t, bo); nx = m === l ? -1 : m === ri ? 1 : 0; nz = nx ? 0 : m === t ? -1 : 1; pen = m + r; }
@@ -263,7 +297,7 @@ export function collide(x: number, z: number, y: number, r: number, h: number, s
 }
 /** distance a ray can travel before a wall (camera, line of sight) */
 export function rayWorld(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number) {
-  for (let t = .2; t < max; t += .2) { const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; if (y < baseHeight(x, z) + .12) return t - .2; for (const b of boxesAt(x, z)) if (y > b.y0 && y < b.y1 && x > b.x0 - .1 && x < b.x1 + .1 && z > b.z0 - .1 && z < b.z1 + .1) return t - .2; } return max;
+  for (let t = .2; t < max; t += .2) { const x = ox + dx * t, y = oy + dy * t, z = oz + dz * t; if (y < baseHeight(x, z) + .12) return t - .2; for (const b of boxesAt(x, z)) if (!b.off && y > b.y0 && y < b.y1 && x > b.x0 - .1 && x < b.x1 + .1 && z > b.z0 - .1 && z < b.z1 + .1) return t - .2; } return max;
 }
 export const lineX = (i: number) => -HALF + i * PITCH;
 export const LANE = 2.7;
