@@ -1,4 +1,5 @@
 // Deterministic city layout. Client (visuals, prediction) and server (validation, NPCs) build the same world from this file.
+import * as L from './land.ts'; export * as LAND from './land.ts';
 export const PITCH = 84, N = 8, HALF = 336, ROAD = 14, BLOCK = 70, WALK = 4, SEA_Y = -0.75, FLOOR = 0.15, ROOM_H = 3.5;
 export type Box = { x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; door?: string; soft?: boolean; /** an open door */ off?: boolean };
 export type Surf = { x0: number; z0: number; x1: number; z1: number; h0: number; h1: number; axis: 0 | 1; c?: number; tag?: string };
@@ -8,21 +9,21 @@ export type PlaceKind = 'cafe' | 'market' | 'clothes' | 'food' | 'bank' | 'polic
 export type Place = { id: string; kind: PlaceKind; name: string; ar: string; bx: number; bz: number; side: number; w: number; d: number; up: number; mat: string; x: number; z: number; r: number; door: number; doorW: number; price?: number; look?: string; at?: number };
 export const rng = (s: number) => () => { s |= 0; s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 export const blockX = (i: number) => -HALF + PITCH / 2 + i * PITCH;
-export type Zone = 'downtown' | 'rich' | 'residential' | 'beach' | 'poor' | 'criminal' | 'industrial' | 'airport' | 'countryside' | 'sea' | 'sky' | 'azul';
+export type Zone = 'downtown' | 'rich' | 'residential' | 'beach' | 'poor' | 'criminal' | 'industrial' | 'airport' | 'countryside' | 'sea' | 'sky' | 'azul' | 'mesa' | 'pines' | 'magnolia';
 export const ZONES: Record<Zone, { en: string; ar: string }> = {
   downtown: { en: 'Downtown', ar: 'وسط البلد' }, rich: { en: 'Palm Heights', ar: 'تلال النخيل' }, residential: { en: 'Nasr District', ar: 'حي النصر' }, beach: { en: 'The Corniche', ar: 'الكورنيش' },
   poor: { en: 'Harafish Quarter', ar: 'حارة الحرافيش' }, criminal: { en: 'El Batniya', ar: 'الباطنية' }, industrial: { en: 'Workshops Zone', ar: 'منطقة الورش' }, airport: { en: 'Freedom Airport', ar: 'مطار الحرية' },
-  countryside: { en: 'Delta Road', ar: 'طريق الدلتا' }, azul: { en: 'Puerto Azul', ar: 'بويرتو أزول' }, sea: { en: 'The Bay', ar: 'الخليج' }, sky: { en: 'Sky Track', ar: 'مضمار السما' } };
+  countryside: { en: 'Delta Road', ar: 'طريق الدلتا' }, azul: { en: 'Puerto Azul', ar: 'بويرتو أزول' }, mesa: L.STATES.mesa, pines: L.STATES.pines, magnolia: L.STATES.magnolia, sea: { en: 'The Bay', ar: 'الخليج' }, sky: { en: 'Sky Track', ar: 'مضمار السما' } };
 export const blockZone = (i: number, j: number): Zone => j < 2 ? (i < 3 ? 'rich' : 'residential') : j < 5 ? (i < 3 ? 'beach' : i < 6 ? 'downtown' : 'residential') : i < 3 ? 'poor' : i < 6 ? (j === 5 ? 'residential' : 'criminal') : 'industrial';
 export function zoneAt(x: number, z: number, y = 0): Zone {
   if (y > 24 && x < -420 && x > -1100) return 'sky'; if (onIsle(x, z)) return 'azul';
-  if (x < -HALF - 7) return x < -372 ? 'sea' : 'beach'; if (x > HALF + 7) return 'airport'; if (z > HALF + 7) return 'countryside'; if (z < -HALF - 7) return 'rich';
+  if (L.shore(x, z) < -6) return 'sea'; if (Math.abs(x) > HALF + 7 || Math.abs(z) > HALF + 7) { if (x > HALF && x < 735 && Math.abs(z) < 505) return 'airport'; const s = L.stateAt(x, z); if (s !== 'coast') return s; return x < -HALF - 7 && Math.abs(z) < HALF ? 'beach' : 'countryside'; }
   const c = (v: number) => Math.max(0, Math.min(7, Math.floor((v + HALF) / PITCH))); return blockZone(c(x), c(z));
 }
 const S_EW = ['Freedom Street|شارع الحرية', 'Lemon Street|شارع الليمون', 'Saad Street|شارع سعد', 'Opera Street|شارع الأوبرا', 'Republic Street|شارع الجمهورية', 'Harbour Street|شارع المينا', 'Coppersmiths Street|شارع النحاسين', 'Mill Street|شارع الطاحونة', 'Delta Street|شارع الدلتا'];
 const S_NS = ['Corniche Road|طريق الكورنيش', 'Jasmine Street|شارع الياسمين', 'Pharaoh Street|شارع الفراعنة', 'Museum Street|شارع المتحف', 'Midan Street|شارع الميدان', 'Garden Street|شارع الجنينة', 'Station Street|شارع المحطة', 'Workshops Street|شارع الورش', 'Airport Road|طريق المطار'];
 export function streetAt(x: number, z: number, y = 0) {
-  const zn = zoneAt(x, z, y); if (zn === 'azul' || zn === 'sky' || zn === 'sea' || zn === 'airport' || zn === 'countryside') return ZONES[zn];
+  const zn = zoneAt(x, z, y); if (zn === 'azul' || zn === 'sky' || zn === 'sea' || zn === 'airport') return ZONES[zn]; if (zn === 'mesa' || zn === 'pines' || zn === 'magnolia' || zn === 'countryside') { const t = L.TOWNS.find(t => Math.hypot(x - t.x, z - t.z) < t.r), S = L.STATES[L.stateAt(x, z)]; return t ? { en: `${t.name}, ${S.en}`, ar: t.ar } : L.nearRoad(x, z).d < 22 ? { en: `Interstate 7, ${S.en}`, ar: S.ar } : { en: S.en, ar: S.ar }; }
   const i = Math.max(0, Math.min(N, Math.round((x + HALF) / PITCH))), j = Math.max(0, Math.min(N, Math.round((z + HALF) / PITCH)));
   const dx = Math.abs(x + HALF - i * PITCH), dz = Math.abs(z + HALF - j * PITCH), [en, ar] = (dx < dz ? S_NS[i] : S_EW[j]).split('|'); return { en, ar };
 }
@@ -33,8 +34,8 @@ export const BLD: Record<string, { w: number; h: number; x0: number; x1: number;
   ['fac_a', 34, 26, 16.5, -17, 17, -13, 13], ['fac_b', 30, 24, 8.3, -15, 15, -12, 12],
   // detailed models, client/public/assets/city/b
   ...([['off1', 33.6, 29.8, 127.5], ['off2', 45, 30, 97.8], ['off3', 48, 23.4, 105.3], ['mod5', 48.8, 26.4, 17.2], ['vista', 42.2, 31.8, 51.7], ['medapt', 18.8, 18.8, 15.9], ['ven1', 12, 12.4, 9.7], ['ven2', 12.6, 10, 13.2], ['hotel', 25, 16.8, 21.6], ['house', 11.6, 17, 6.3], ['one', 21.6, 19, 5.4], ['retreat', 20.2, 14.2, 6.3], ['mini', 28.2, 10.4, 8.1], ['brut', 34, 18.6, 55.8], ['ware', 32.8, 13.8, 5.3]] as [string, number, number, number][]).map(([k, w, d, h]) => [k, w, d, h, -w / 2, w / 2, -d / 2, d / 2])] as [string, ...number[]][]).map(([k, bw, bd, h, x0, x1, y0, y1]) => [k, { w: x1 - x0, h, x0, x1, y0, y1, bw, bd }]));
-export const DETAILED = new Set(['off1', 'off2', 'off3', 'mod5', 'vista', 'medapt', 'ven1', 'ven2', 'hotel', 'house', 'one', 'retreat', 'mini', 'brut', 'ware']);
-const ZM: Record<string, string[]> = { downtown: ['off1', 'vista', 'off3', 'hotel', 'off2', 'brut', 'sky_b', 'hotel', 'mid_b'], rich: ['house', 'retreat', 'one', 'villa_b', 'house', 'one'], residential: ['medapt', 'hotel', 'apt_a', 'vista', 'ven2', 'apt_c'], beach: ['hotel', 'mod5', 'medapt', 'vista', 'ven2', 'med_b'], poor: ['ven1', 'ven2', 'old_a', 'ven1', 'medapt'], criminal: ['ven2', 'ven1', 'terrace_a', 'brut', 'ware'], industrial: ['ware', 'mini', 'ware', 'fac_b'] };
+export const DETAILED = new Set(['off1', 'off2', 'off3', 'mod5', 'vista', 'medapt', 'ven1', 'ven2', 'hotel', 'house', 'one', 'retreat', 'mini', 'brut', 'ware', 'old_a', 'apt_a', 'apt_c', 'sky_b']);
+const ZM: Record<string, string[]> = { downtown: ['off1', 'vista', 'off3', 'hotel', 'off2', 'brut', 'sky_b', 'hotel', 'mid_b'], rich: ['house', 'retreat', 'one', 'villa_b', 'house', 'one'], residential: ['medapt', 'hotel', 'apt_a', 'vista', 'ven2', 'apt_c'], beach: ['old_a', 'apt_c', 'hotel', 'apt_a', 'old_a', 'mod5'], poor: ['ven1', 'ven2', 'old_a', 'ven1', 'medapt'], criminal: ['ven2', 'ven1', 'terrace_a', 'brut', 'ware'], industrial: ['ware', 'mini', 'ware', 'fac_b'] };
 const pl = (id: string, kind: PlaceKind, name: string, ar: string, bx: number, bz: number, side: number, w: number, d: number, up: number, mat: string, price?: number, look?: string, at?: number): Place => ({ id, kind, name, ar, bx, bz, side, w, d, up, mat, price, look, at, x: 0, z: 0, r: 0, door: 0, doorW: kind === 'garage' || kind === 'depot' ? 5 : kind === 'dealer' || kind === 'airport' ? 4.4 : 1.5 });
 export const PLACES: Place[] = [
   pl('ahwa', 'cafe', "Hassan's Coffeehouse", 'قهوة عم حسن', 2, 5, 2, 12, 11, 3, 'OldTown'), pl('market', 'market', 'Baraka Fresh', 'سوبر ماركت البركة', 4, 1, 0, 13, 11, 4, 'Apartment'), pl('clothes', 'clothes', 'Thread & Crown', 'شياكة للملابس', 3, 3, 1, 12, 10, 3, 'MidriseConcrete'),
@@ -56,6 +57,17 @@ export const PLACES: Place[] = [
   pl('z_air', 'airport', 'Puerto Azul Airfield', 'مطار بويرتو أزول', -2, 0, 1, 22, 13, 0, 'GlassTower'), pl('z_market', 'market', 'Mercado Azul', 'سوق أزول', -2, 0, 3, 13, 11, 1, 'Mediterranean'), pl('z_cafe', 'cafe', 'Café del Mar', 'كافيه ديل مار', -2, 0, 3, 13, 11, 2, 'Mediterranean'),
   pl('z_clothes', 'clothes', 'Boutique Marisol', 'بوتيك ماريسول', -2, 0, 3, 12, 10, 1, 'Mediterranean'), pl('z_guns', 'guns', 'La Armería', 'لا أرميريا', -2, 0, 1, 13, 11, 1, 'OldTown'), pl('z_contact', 'contact', 'Casa Vargas', 'بيت فارجاس', -2, 0, 1, 14, 12, 2, 'OldTown'),
   pl('z_garage', 'garage', 'Taller Rápido', 'ورشة رابيدو', -2, 0, 1, 17, 13, 0, 'Industrial'), pl('z_police', 'police', 'Policía Azul', 'شرطة أزول', -2, 0, 3, 18, 13, 1, 'House2Stone'), pl('h_azul', 'home', 'Villa Azul', 'فيلا أزول', -2, 0, 3, 18, 13, 1, 'House2Plaster', 190000), pl('h_azul2', 'home', 'Calle Mayor Flat', 'شقة كايي مايور', -2, 0, 1, 12, 11, 2, 'Mediterranean', 42000),
+  // the three inland towns (bx -3), placed by hand along the interstate
+  pl('m_diner', 'food', "Route Star Diner", 'مطعم نجمة الطريق', -3, 0, 0, 17, 11, 0, 'House2Plaster'),
+  pl('m_garage', 'garage', "Mesa Auto Works", 'ورشة ميسا', -3, 0, 2, 18, 14, 0, 'Industrial'),
+  pl('m_guns', 'guns', "Coyote Arms", 'سلاح كايوتي', -3, 0, 0, 13, 11, 0, 'MidriseTimber'),
+  pl('m_home', 'home', "Red Mesa Ranch", 'مزرعة رد ميسا', -3, 0, 2, 18, 13, 0, 'House2Plaster', 86000),
+  pl('p_cafe', 'cafe', "Timberline Lodge", 'نزل تمبرلاين', -3, 0, 1, 15, 12, 1, 'MidriseTimber'),
+  pl('p_market', 'market', "Summit General Store", 'بقالة القمة', -3, 0, 3, 14, 11, 0, 'MidriseTimber'),
+  pl('p_home', 'home', "Silver Pines Cabin", 'كوخ سيلفر باينز', -3, 0, 1, 14, 11, 1, 'MidriseTimber', 124000),
+  pl('f_food', 'food', "Smokehouse 61", 'مشويات ٦١', -3, 0, 2, 15, 11, 0, 'MidriseTimber'),
+  pl('f_market', 'market', "Magnolia Farm Stand", 'سوق المزرعة', -3, 0, 0, 14, 11, 0, 'House2Plaster'),
+  pl('f_home', 'home', "Willow Creek Farmhouse", 'بيت المزرعة', -3, 0, 2, 18, 13, 1, 'House2Plaster', 78000),
 ];
 // ---- Puerto Azul: an island at the far side of the bay
 export const ISLE = { x: -2000, z: 0, rx: 330, rz: 380, st: 230, strip: -2235, pier: 34 }; export const PIER = { z: -43, x0: -422, x1: -352 };
@@ -78,6 +90,11 @@ export const counterOf = (p: Place): { keeper: [number, number, number]; cust: [
   const z = p.kind === 'laundry' ? -.4 : -p.d / 2 + (p.kind === 'home' ? 2 : 1.5), x = p.kind === 'garage' || p.look === 'garage' || p.kind === 'depot' ? -p.w / 2 + 2 : p.kind === 'dealer' ? -p.w / 2 + 4 : 0;
   const k = toWorld(p, x, z), c = toWorld(p, x, z + 2.3); return { keeper: [k[0], k[1], p.r * Math.PI / 2], cust: c };
 };
+/** small-town buildings (wild/town.glb): half width, how far they reach forward, depth, height */
+export const TOWNB: Record<string, [number, number, number, number]> = { shop_a: [4.6, 0, 12, 6.6], shop_b: [3.8, 0, 12, 8], shop_c: [5.35, 0, 12, 5.9], shop_d: [4.3, 0, 12, 8.4], shop_e: [4.9, 0, 12, 6.9], gas: [7.2, 15.5, 6.6, 4], motel: [15, 5.6, 7.2, 4], church: [4.7, 1.5, 15, 9], home_a: [5.1, 3.5, 8, 6], home_b: [5.1, 3.5, 8, 8], home_c: [5.1, 3.5, 8, 8], home_d: [5.1, 3.5, 8, 6], cabin_a: [3.8, 2.8, 8, 6], cabin_b: [4.9, 2.8, 11, 9] };
+const ROWS: string[][][] = [[['motel', 'shop_a', 'shop_c', 'shop_b', 'shop_e', 'home_d', 'shop_d', 'home_a'], ['gas', 'shop_e', 'shop_d', 'shop_a', 'shop_b', 'shop_c', 'home_a', 'home_d']], [['cabin_b', 'cabin_a', 'shop_a', 'shop_d', 'shop_c', 'shop_b', 'motel'], ['gas', 'shop_c', 'shop_b', 'shop_a', 'shop_e', 'cabin_b', 'cabin_a', 'church']], [['home_b', 'church', 'shop_b', 'shop_a', 'shop_e', 'shop_d', 'gas', 'home_c'], ['home_c', 'home_a', 'shop_d', 'shop_c', 'shop_a', 'shop_b', 'shop_e', 'motel']]], BACK = [['home_d', 'home_a', 'home_d', 'home_c', 'home_a'], ['cabin_a', 'cabin_b', 'cabin_a', 'home_b', 'cabin_b', 'cabin_a'], ['home_b', 'home_a', 'home_c', 'home_d', 'home_b', 'home_a']];
+/** footprints for the map */ export const TOWNH: Box[] = [];
+/** town streets and sidewalks: nothing grows here */ export const paved = (x: number, z: number) => L.TOWNS.some(t => { const u = Math.abs(t.dir ? z - t.z : x - t.x), o = Math.abs(t.dir ? x - t.x : z - t.z); return u < 118 && (o < 16.4 || o > 43.5 && o < 52.5 && u < 96 || u < 5.4 && o < 52); });
 export const LOTS: Lot[] = [], BOXES: Box[] = [], SURFS: Surf[] = [], PROPS: Prop[] = [], FURN: Record<string, Prop[]> = {}, PARKS: { x: number; z: number }[] = [];
 export type Wall = { place: string; x0: number; z0: number; x1: number; z1: number; y0: number; y1: number; glass?: boolean; inner?: boolean };
 export const WALLS: Wall[] = []; // local coordinates
@@ -234,6 +251,17 @@ function build() {
   // countryside
   for (let k = 0; k < 90; k++) { const x = (R() - .5) * 640, z = 365 + R() * 250; if (Math.abs(x) > 14) PROPS.push({ m: ['palm', 'tree_0', 'tree_1', 'shrub_01', 'palm'][k % 5], x, y: 0, z, r: R() * 360, s: .8 + R() * .5 }); }
   for (const [m, x, z, r] of [['retreat', -60, 420, 1], ['ven1', 70, 440, 3], ['one', -150, 470, 0], ['ware', 160, 480, 2], ['ven2', -70, 560, 1], ['house', 60, 580, 3]] as [string, number, number, number][]) addLot(m, x, z, r);
+  // the inland towns: shops on both sides of the interstate, houses behind them
+  { const at: Record<string, [number, number]> = { m_diner: [0, -34], m_garage: [0, 20], m_guns: [0, 28], m_home: [0, -52], p_cafe: [1, -26], p_market: [1, 14], p_home: [1, 40], f_food: [2, -22], f_market: [2, 26], f_home: [2, 60] };
+    for (const [id, [t, u]] of Object.entries(at)) { const p = placeById[id], T = L.TOWNS[t], o = 16 + p.d / 2; p.r = p.side; if (T.dir) { p.x = T.x + (p.side === 1 ? -o : o); p.z = T.z + u; } else { p.x = T.x + u; p.z = T.z + (p.side === 0 ? -o : o); } place(p); }
+    L.TOWNS.forEach((T, i) => { const at = (u: number, o: number): [number, number] => T.dir ? [T.x + o, T.z + u] : [T.x + u, T.z + o];
+      const put = (m: string, u: number, s: number, o: number) => { const [hw, fr, bk, h] = TOWNB[m], [x, z] = at(u, s * o); PROPS.push({ m, x, y: .04, z, r: T.dir ? (s < 0 ? 90 : 270) : s < 0 ? 0 : 180 }); const bx = (u0: number, u1: number, o0: number, o1: number, y1: number, y0 = 0) => { const a = at(u + u0, s * o0), b = at(u + u1, s * o1); BOXES.push({ x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), z0: Math.min(a[1], b[1]), z1: Math.max(a[1], b[1]), y0, y1 }); }; bx(-hw, hw, o, o + bk, h); TOWNH.push({ ...BOXES[BOXES.length - 1] }); if (m === 'gas') for (const q of [-3.4, 3.4]) bx(q - .6, q + .6, o - 10.4, o - 7.2, 2.1); if (m === 'motel') for (const q of [-1, 1]) bx(q * 18.05 - .3, q * 18.05 + .3, o - 5.4, o - 4.9, 8); void fr; };
+      for (const s of [-1, 1]) { const busy = PLACES.filter(p => p.bx === -3 && Math.hypot(p.x - T.x, p.z - T.z) < 140 && Math.sign((T.dir ? p.x - T.x : p.z - T.z)) === s).map(p => { const c = T.dir ? p.z - T.z : p.x - T.x; return [c - p.w / 2 - .5, c + p.w / 2 + .5]; }); busy.push([-6.5, 6.5]); let u = -114; for (const m of ROWS[i][s < 0 ? 0 : 1]) { const [hw, fr] = TOWNB[m], gap = m[0] === 's' ? .35 : 4; let c = u + hw + gap; for (let g = 0; g < 9; g++) { const b = busy.find(b => c + hw + gap > b[0] && c - hw - gap < b[1]); if (!b) break; c = b[1] + hw + gap; } if (c + hw > 118) break; put(m, c, s, 16 + fr); u = c + hw; }
+        BACK[i].forEach((m, k) => { const c = [-86, -62, -38, -16, 16, 38, 62, 86][(k + (s < 0 ? 0 : 3)) % 8]; put(m, c, s, 58); for (const e of [-1, 1]) { const [x, z] = at(c + e * 9.5, s * (57 + e)); PROPS.push({ m: i === 0 ? 'sage' : i === 1 ? 'pine_b' : e < 0 ? 'tree_1' : 'bush', x, y: 0, z, r: c * 7, s: i === 1 ? .5 : .8 }); } });
+        for (const c of [-100, -74, -46, -14, 14, 34, 52, 78, 104]) { const [x, z] = at(c, s * 12.5); PROPS.push(i === 0 ? { m: 'planter_box_01', x, y: .04, z, r: T.dir ? 90 : 0 } : { m: 'tree_2', x, y: 0, z, r: c * 11, s: .62 }); if (i) BOXES.push({ x0: x - .16, x1: x + .16, z0: z - .16, z1: z + .16, y0: 0, y1: 4 }); }
+        for (const c of [-66, -9.5, 24, 60]) { const [x, z] = at(c, s * 14.9); PROPS.push({ m: 'painted_wooden_bench', x, y: .04, z, r: T.dir ? (s < 0 ? 0 : 180) : s < 0 ? 270 : 90 }); const [a, b] = at(c + 1.7, s * 14.9); PROPS.push({ m: 'metal_trash_can', x: a, y: .04, z: b, r: 0 }); } }
+      for (let u = -110; u <= 110; u += 27) for (const s of [-1, 1]) PROPS.push(T.dir ? { m: 'lamp', x: T.x + s * 11.9, y: 0, z: T.z + u + s * 6, r: s > 0 ? 270 : 90 } : { m: 'lamp', x: T.x + u + s * 6, y: 0, z: T.z + s * 11.9, r: s > 0 ? 180 : 0 }); }); }
+  for (const w of L.WILD) { const y = L.landAt(w.x, w.z); if (!w.m.startsWith('board')) PROPS.push({ m: w.m, x: w.x, y: y - .1, z: w.z, r: w.r, s: w.s }); const t = ({ pine_a: .32, pine_b: .28, cactus: .3, tree_0: .34, tree_1: .3, tree_2: .22, birch: .22, autumn: .3, palm: .25, redrock: 1.5, boulder: 1.1, pole: .2, board0: .5, board1: .5, board2: .5, board3: .5, windpump: 1.3, bale: .7 } as Record<string, number>)[w.m], r = (t ?? 0) * w.s; { const s = w.r === 90, big = ({ barn: [6.1, 9.1, 9], watertower: [3, 3, 14] } as Record<string, number[]>)[w.m]; if (big) { const hx = s ? big[1] : big[0], hz = s ? big[0] : big[1]; BOXES.push({ x0: w.x - hx, x1: w.x + hx, z0: w.z - hz, z1: w.z + hz, y0: y - 1, y1: y + big[2] }); } if (w.m === 'silo') for (const [d, q] of [[0, 2.5], [5.4, 2.2]]) { const X = w.x + (s ? 0 : d), Z = w.z - (s ? d : 0); BOXES.push({ x0: X - q, x1: X + q, z0: Z - q, z1: Z + q, y0: y - 1, y1: y + 12 }); } } if (t) BOXES.push({ x0: w.x - r, x1: w.x + r, z0: w.z - r, z1: w.z + r, y0: y - 1, y1: y + (w.m === 'redrock' || w.m === 'boulder' ? 1.5 * w.s : 4) }); }
   // stunt park beside the runway
   const ramp = (x0: number, z0: number, x1: number, z1: number, h0: number, h1: number, axis: 0 | 1, c = 0) => SURFS.push({ x0, z0, x1, z1, h0, h1, axis, c, tag: 'park' });
   ramp(470, 40, 488, 50, 0, 3.2, 0); ramp(506, 40, 524, 50, 3.2, 0, 0, 1); ramp(470, 70, 484, 80, 0, 4, 0, 2); ramp(484, 70, 510, 80, 4, 4, 0, 3); ramp(510, 70, 522, 80, 4, 7, 0, 2); ramp(548, 66, 580, 84, 5, 0, 0, 1); ramp(450, 100, 460, 118, 0, 2.4, 1, 4); ramp(450, 128, 460, 146, 2.4, 0, 1, 4); ramp(560, 110, 580, 120, 0, 5, 0, 0); ramp(600, 108, 626, 122, 5, 0, 0, 0);
@@ -271,8 +299,7 @@ const NONE: never[] = [];
 export const boxesAt = (x: number, z: number): Box[] => hb.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NONE;
 export function baseHeight(x: number, z: number) {
   if (x < -1500) { const r = isleR(x, z); if (r < 1.6) { if (r > 1) return Math.max(-9, (1 - r) * 330 * .07); const a = Math.abs(x - ISLE.x), b = Math.abs(z); return a > 7 && a < 34 && b > 7 && b < ISLE.st ? FLOOR : 0; } return -9; }
-  if (x < -366) return Math.max(-9, (x + 366) * .07);
-  if (x < -HALF - 7 || x > HALF || z > HALF || z < -HALF) return 0;
+  if (x < -HALF - 7 || x > HALF || z > HALF || z < -HALF) return L.landAt(x, z);
   const u = ((x + HALF) % PITCH + PITCH) % PITCH, v = ((z + HALF) % PITCH + PITCH) % PITCH; return u > 7 && u < 77 && v > 7 && v < 77 ? FLOOR : 0;
 }
 /** highest standable height not above y + step */
@@ -306,6 +333,7 @@ export const signal = (t: number): { ns: 0 | 1 | 2; ew: 0 | 1 | 2 } => { const p
 /** shortest road route between two points, as intersection points */
 export function roadRoute(ax: number, az: number, bx: number, bz: number): [number, number][] {
   if (ax < -1250 || bx < -1250) { if (onIsle(ax, az) && onIsle(bx, bz)) return [[ISLE.x, az], [ISLE.x, bz]]; return [[ax, az]]; }
+  { const out = (x: number, z: number) => (z < -HALF - 8 || z > HALF + 8 || x > 735) && L.shore(x, z) > 0, A = out(ax, az), B = out(bx, bz); if (A || B) { const HW = L.HIGHWAY, a = A ? L.nearRoad(ax, az).i : -1, b = B ? L.nearRoad(bx, bz).i : -1, run = (i: number, j: number) => { const o: [number, number][] = []; for (let k = i, d = Math.sign(j - i) || 1; d > 0 ? k <= j : k >= j; k += d * 5) o.push([HW[k].x, HW[k].z]); return o; }, last = HW.length - 1, gate = (i: number, x: number, z: number) => HW[i].s + Math.hypot(HW[0].x - x, HW[0].z - z) < L.HLEN - HW[i].s + Math.hypot(HW[last].x - x, HW[last].z - z) ? 0 : last; if (A && B) return run(a, b); if (A) { const g = gate(a, bx, bz); return [...run(a, g), ...roadRoute(HW[g].x, g ? HALF : -HALF, bx, bz)]; } const g = gate(b, ax, az); return [...roadRoute(ax, az, HW[g].x, g ? HALF : -HALF), ...run(g, b)]; } }
   const c = (v: number) => Math.max(0, Math.min(N, Math.round((v + HALF) / PITCH))), i0 = c(ax), j0 = c(az), i1 = c(bx), j1 = c(bz), out: [number, number][] = [[lineX(i0), lineX(j0)]]; let i = i0, j = j0;
   const di = Math.abs(ax - lineX(i0)) > Math.abs(az - lineX(j0)); const goI = () => { while (i !== i1) { i += Math.sign(i1 - i); out.push([lineX(i), lineX(j)]); } }, goJ = () => { while (j !== j1) { j += Math.sign(j1 - j); out.push([lineX(i), lineX(j)]); } };
   if (di) { goI(); goJ(); } else { goJ(); goI(); } return out;
