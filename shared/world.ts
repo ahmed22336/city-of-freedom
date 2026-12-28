@@ -70,11 +70,12 @@ export const PLACES: Place[] = [
   pl('f_home', 'home', "Willow Creek Farmhouse", 'بيت المزرعة', -3, 0, 2, 18, 13, 1, 'House2Plaster', 78000),
 ];
 // ---- Puerto Azul: an island at the far side of the bay
-export const ISLE = { x: -2000, z: 0, rx: 330, rz: 380, st: 230, strip: -2235, pier: 34 }; export const PIER = { z: -43, x0: -422, x1: -352 };
-const isleR = (x: number, z: number) => Math.hypot((x - ISLE.x) / ISLE.rx, (z - ISLE.z) / ISLE.rz); export const onIsle = (x: number, z: number) => x < -1500 && isleR(x, z) < 1.04;
+export const ISLE = { x: -2000, z: 0, rx: 330, rz: 380, st: 230, strip: -2235, pier: 34 }; export const PIER = { z: -43, x0: -462, x1: -352 };
+const isleR = (x: number, z: number) => Math.hypot((x - ISLE.x) / ISLE.rx, (z - ISLE.z) / ISLE.rz); /** lifeguard towers and snack kiosks on the beach */ export const TOWERS: [number, number][] = [[-390, -250], [-390, -130], [-390, 10], [-390, 130], [-390, 250]], KIOSKS: [number, number][] = [[-356, -190], [-356, -10], [-356, 100], [-356, 215]];
+export const onIsle = (x: number, z: number) => x < -1500 && isleR(x, z) < 1.04;
 const ISLE_AT: [string, number][] = [['z_cafe', 24], ['z_market', 46], ['z_clothes', 68], ['h_azul', 96], ['z_police', -30], ['z_guns', 30], ['z_contact', 56], ['h_azul2', 82], ['z_garage', -32]];
 export type Side = 'city' | 'azul';
-export const BERTH: Record<Side, { boat: [number, number, number]; plane: [number, number, number] }> = { city: { boat: [-404, -51, -Math.PI / 2], plane: [604, -190, Math.PI / 2] }, azul: { boat: [-1612, 43, Math.PI / 2], plane: [-2196, -78, -Math.PI / 2] } };
+export const BERTH: Record<Side, { boat: [number, number, number]; plane: [number, number, number] }> = { city: { boat: [-446, -51, -Math.PI / 2], plane: [604, -190, Math.PI / 2] }, azul: { boat: [-1612, 43, Math.PI / 2], plane: [-2196, -78, -Math.PI / 2] } };
 export const countryAt = (x: number): Side => x < -1250 ? 'azul' : 'city';
 export const nearest = (kind: PlaceKind, x: number, z: number) => PLACES.filter(p => p.kind === kind).reduce((a, b) => Math.hypot(a.x - x, a.z - z) < Math.hypot(b.x - x, b.z - z) ? a : b);
 export const placeById = Object.fromEntries(PLACES.map(p => [p.id, p])) as Record<string, Place>;
@@ -233,7 +234,8 @@ function build() {
   // parks: 0 = garden, 1 = mosque square, 2 = Midan El Horreya (order of i then j)
   for (const p of PARKS) for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2, r = 21 + (k % 3) * 3; PROPS.push({ m: k % 3 ? 'tree_' + (k % 2) : 'palm', x: p.x + Math.sin(a) * r, y: FLOOR, z: p.z + Math.cos(a) * r, r: k * 50, s: .9 }); if (k % 3 === 0) PROPS.push({ m: 'painted_wooden_bench', x: p.x + Math.sin(a) * 15, y: FLOOR, z: p.z + Math.cos(a) * 15, r: a * 57.3 + 180 }); }
   // corniche palms, beach sets
-  for (let z = -320; z < 330; z += 16) { PROPS.push({ m: 'palm', x: -347, y: 0, z, r: z * 7, s: 1.05 }); if (z % 48 === 0) PROPS.push({ m: 'lamp', x: -344.5, y: 0, z: z + 8, r: 270 }); if (z % 32 === 0) { PROPS.push({ m: 'outdoor_table_chair_set_01', x: -358, y: 0, z: z + 5, r: z }); PROPS.push({ m: 'umbrella', x: -358, y: 0, z: z + 5, r: 0 }); } }
+  for (const [x, z] of TOWERS) BOXES.push({ x0: x - 1.5, x1: x + 1.5, z0: z - 1.5, z1: z + 1.5, y0: 0, y1: 4.4 } as Box); for (const [x, z] of KIOSKS) BOXES.push({ x0: x - 1.6, x1: x + 1.6, z0: z - 2.4, z1: z + 2.4, y0: 0, y1: 3 } as Box);
+  for (let z = -320; z < 330; z += 16) { PROPS.push({ m: 'palm', x: -347, y: 0, z, r: z * 7, s: 1.05 }); if (z % 48 === 0) PROPS.push({ m: 'lamp', x: -344.5, y: 0, z: z + 8, r: 270 }); if (z % 32 === 16) PROPS.push({ m: 'palm', x: -354.5, y: 0, z: z + 6, r: z * 3, s: .85 }); if (z % 32 === 0) { PROPS.push({ m: 'outdoor_table_chair_set_01', x: -358, y: 0, z: z + 5, r: z }); PROPS.push({ m: 'umbrella', x: -358, y: 0, z: z + 5, r: 0 }); } }
   // airport
   const ap = placeById.airport; ap.x = 392; ap.z = -40; ap.r = 3; place(ap);
   for (const z of [-150, -190]) addLot('fac_a', 400, z, 3);
